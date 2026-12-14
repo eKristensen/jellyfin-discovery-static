@@ -2,7 +2,8 @@
 
 A static responder for Jellyfin's client discovery: it answers the clients' discovery query with the servers listed in
 its config file, for servers whose own answer doesn't reach the clients, such as one in a container without the host's
-network, or on another network.
+network, or on another network. Image: [`docker.io/ekxr/jellyfin-discovery-static:latest`](https://hub.docker.com/r/ekxr/jellyfin-discovery-static)
+(arm64).
 
 **Written by an AI.** The code and its documentation were written by Claude, Anthropic's AI model, at its owner's
 request, and reviewed by the owner only lightly. It is provided as is, without warranty of any kind: use it at your own
@@ -69,15 +70,28 @@ the server would say: a renamed server, or one at a new address, keeps the old a
 
 ## Running it
 
-`jellyfin-discovery-static CONFIG`; `--version` prints the version. Linux, as it is built and tested there. It needs
-no privileges: port 7359 is above 1024. Run it on a host the clients' broadcasts reach (on their network, or the
-router), where something restarts it, such as a systemd unit with `Restart=always`.
+The image, `docker.io/ekxr/jellyfin-discovery-static:latest` (arm64), holds nothing but the program, which runs as
+uid and gid 65534 and reads `/config/jellyfin-discovery-static.conf`. It needs the host's network, as the broadcasts
+arrive on the host's own interfaces, and no capabilities: port 7359 is above 1024.
+
+```bash
+podman run --rm --network host --cap-drop all --read-only --init -v ./config:/config:ro docker.io/ekxr/jellyfin-discovery-static:latest
+```
+
+`--init`: as PID 1 the program would ignore SIGTERM, and a stop would wait for a SIGKILL. Run it where something
+restarts it, such as a systemd unit (or a Quadlet) with `Restart=always`.
+
+Outside a container: `jellyfin-discovery-static CONFIG`; `--version` prints the version. Linux, as it is built and
+tested there. Run it on a host the clients' broadcasts reach (on their network, or the router).
 
 ### First-run errors
 
 Each stops the start with one line and exit status 1:
 
-- `reading CONFIG: No such file or directory`: the config isn't there yet.
+- `reading /config/jellyfin-discovery-static.conf: No such file or directory`: the config isn't there yet, or the volume
+  isn't mounted at `/config`.
+- `reading /config/jellyfin-discovery-static.conf: Permission denied`: uid 65534 can't read the config; make it
+  readable by all (`chmod 644`), or by that uid.
 - `…: line N: …`: a mistake in the config, on that line.
 - `binding UDP 7359: Address already in use`: something on the host already holds port 7359, often the Jellyfin server
   itself on the host's network. That server answers by itself and needs no responder; otherwise, stop whatever holds
@@ -85,7 +99,11 @@ Each stops the start with one line and exit status 1:
 
 ## Building
 
-`cargo test` and `cargo build --release`; no dependencies.
+`cargo test` and `cargo build --release`; no dependencies. The image: `podman build -f Containerfile .`, which runs
+the checks first. CI (`.github/workflows/image.yml`) builds every pull request and publishes every push to `main` as
+`latest` on Docker Hub, and rebuilds and publishes it monthly: the program is linked statically, so fixes in musl and
+Rust's standard library reach the image only with a rebuild. GitHub disables a public repo's scheduled workflows after
+60 days without activity in the repo, with an email first; re-enable it in the repo's Actions tab.
 
 ## Licence
 
