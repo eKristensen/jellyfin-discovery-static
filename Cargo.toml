@@ -1,0 +1,28 @@
+[package]
+name = "jellyfin-discovery-static"
+version = "0.1.0"
+edition = "2024"
+description = "A static responder for Jellyfin clients' LAN discovery: answers with the servers in its config"
+repository = "https://github.com/eKristensen/jellyfin-discovery-static"
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+
+[profile.release]
+opt-level = "s"
+panic = "abort"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "deny", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+as_conversions = "deny"
+indexing_slicing = "deny"
+string_slice = "deny"
+let_underscore_must_use = "deny"
+allow_attributes = "deny"
+allow_attributes_without_reason = "deny"
+todo = "deny"
+dbg_macro = "deny"
